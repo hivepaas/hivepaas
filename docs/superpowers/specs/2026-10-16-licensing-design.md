@@ -66,7 +66,7 @@ Each count is installation-wide and read when something is created.
   `LogicalParentID`. The databases a preview clones have `ParentID` too, but
   `LogicalParentID` names the preview: they belong to it and are not counted.
 - **Sign-in providers**: on Bee, an OAuth setting of kind `google`,
-  `microsoft-online` or `openid-connect` cannot be created, enabled, or made
+  `microsoft-online`, `openid-connect` or `apple` cannot be created, enabled, or made
   of such a kind. Ones
   that exist keep signing people in. Turning them off would lock out users who
   have no password, and the rule is never to break what runs. The dashboard

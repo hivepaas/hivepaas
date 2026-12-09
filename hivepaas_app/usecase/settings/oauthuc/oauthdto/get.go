@@ -42,6 +42,8 @@ type OAuthResp struct {
 	Scopes           []string `json:"scopes,omitempty"`
 	TrustEmail       bool     `json:"trustEmail,omitempty"`
 	SecretMasked     bool     `json:"secretMasked,omitempty"`
+	TeamID           string   `json:"teamId,omitempty"`
+	KeyID            string   `json:"keyId,omitempty"`
 }
 
 func (resp *OAuthResp) CopyClientSecret(field entity.EncryptedField) error {

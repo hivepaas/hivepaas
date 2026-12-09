@@ -63,6 +63,7 @@ func TestIsPaidSignIn(t *testing.T) {
 		base.OAuthKindGoogle:          true,
 		base.OAuthKindMicrosoftOnline: true,
 		base.OAuthKindOpenIDConnect:   true,
+		base.OAuthKindApple:           true,
 	}
 	for _, kind := range base.AllOAuthKinds {
 		want, decided := paid[kind]
@@ -101,6 +102,6 @@ func TestPlanLimitMessages(t *testing.T) {
 	assert.Equal(t, "The Comb plan allows 5 nodes. Remove one, or upgrade.",
 		message(base.LicenseLimitNodes, base.LicensePlanComb, 5))
 	// Removing one would free nothing: Bee has none of these to give.
-	assert.Equal(t, "The Bee plan does not include Google, Microsoft or OpenID Connect sign-in providers. "+
+	assert.Equal(t, "The Bee plan does not include Google, Microsoft, OpenID Connect or Apple sign-in providers. "+
 		"Upgrade to add one.", message(base.LicenseLimitSignInProviders, base.LicensePlanBee, 0))
 }

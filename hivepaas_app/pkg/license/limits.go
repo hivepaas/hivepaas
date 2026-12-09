@@ -66,11 +66,11 @@ func setByKey(limit base.LicenseLimit) bool {
 }
 
 // IsPaidSignIn reports whether a sign-in provider of kind is one the free plan
-// leaves out: signing in with a company's identity provider rather than with a
-// code host.
+// leaves out: signing in with an identity provider (a company's, Google's,
+// Microsoft's, Apple's) rather than with a code host.
 func IsPaidSignIn(kind base.OAuthKind) bool {
 	switch kind {
-	case base.OAuthKindGoogle, base.OAuthKindMicrosoftOnline, base.OAuthKindOpenIDConnect:
+	case base.OAuthKindGoogle, base.OAuthKindMicrosoftOnline, base.OAuthKindOpenIDConnect, base.OAuthKindApple:
 		return true
 	case base.OAuthKindGithub, base.OAuthKindGithubApp, base.OAuthKindGitlab, base.OAuthKindGitea:
 		fallthrough

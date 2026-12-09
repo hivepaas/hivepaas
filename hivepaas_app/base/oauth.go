@@ -10,11 +10,12 @@ const (
 	OAuthKindGoogle          OAuthKind = "google"
 	OAuthKindMicrosoftOnline OAuthKind = "microsoft-online"
 	OAuthKindOpenIDConnect   OAuthKind = "openid-connect"
+	OAuthKindApple           OAuthKind = "apple"
 )
 
 var (
 	AllOAuthKinds = []OAuthKind{OAuthKindGithub, OAuthKindGithubApp, OAuthKindGitlab, OAuthKindGitea,
-		OAuthKindGoogle, OAuthKindMicrosoftOnline, OAuthKindOpenIDConnect}
+		OAuthKindGoogle, OAuthKindMicrosoftOnline, OAuthKindOpenIDConnect, OAuthKindApple}
 )
 
 const (
@@ -24,4 +25,6 @@ const (
 	OAuthScopeDefaultGoogle          = "openid email profile"
 	OAuthScopeDefaultMicrosoftOnline = "openid profile email User.Read"
 	OAuthScopeDefaultOpenIDConnect   = "openid profile email"
+	// OAuthScopeApple is every scope Sign in with Apple has, and the only ones it takes.
+	OAuthScopeApple = "name email"
 )

@@ -32,6 +32,10 @@ type OAuth struct {
 	// TrustEmail has a sign-in with an OpenID Connect provider take the email it gives as the person's own, whether
 	// or not it says email_verified: for an identity provider whose users and their emails the administrator manages.
 	TrustEmail bool `json:"trustEmail,omitempty"`
+	// TeamID and KeyID are Sign in with Apple's: the Apple developer team, and the key whose private half,
+	// the .p8 file, is ClientSecret. The portal signs the client secret Apple asks for with it at each sign-in.
+	TeamID string `json:"teamId,omitempty"`
+	KeyID  string `json:"keyId,omitempty"`
 }
 
 func (s *OAuth) GetType() base.SettingType {

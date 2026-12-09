@@ -16,4 +16,7 @@ export interface SettingOAuth extends SettingsBaseEntity {
     /** OpenID Connect only: the provider's emails are taken as verified, without its email_verified. */
     trustEmail?: boolean;
     secretMasked?: boolean;
+    /** Sign in with Apple only: the Apple developer team, and the key whose private half is the client secret. */
+    teamId?: string;
+    keyId?: string;
 }

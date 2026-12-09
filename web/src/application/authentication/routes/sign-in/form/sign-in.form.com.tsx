@@ -1,6 +1,6 @@
 import { type ComponentType } from "react";
 
-import { GiteaIcon, GithubIcon, GitlabIcon, GoogleIcon, MicrosoftIcon } from "@/assets/icons";
+import { AppleIcon, GiteaIcon, GithubIcon, GitlabIcon, GoogleIcon, MicrosoftIcon } from "@/assets/icons";
 import { Checkbox } from "@components/ui/checkbox";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { DeviceInfo } from "@infrastructure/device";
@@ -183,6 +183,7 @@ const PROVIDER_ICONS = new Map<string, ComponentType>([
     ["gitea", GiteaIcon],
     ["google", GoogleIcon],
     ["microsoft-online", MicrosoftIcon],
+    ["apple", AppleIcon],
 ]);
 
 /** A provider's mark, or a key for one without its own (an OpenID Connect provider, say). */

@@ -11,7 +11,7 @@ import { OAuthEditCell, OAuthMenuCell, OAuthOnBeeBadge } from "./building-blocks
 
 interface ColumnsOptions {
     /**
-     * The plan in force allows no Google, Microsoft or OpenID Connect provider to
+     * The plan in force allows no Google, Microsoft, OpenID Connect or Apple provider to
      * be added or enabled: Bee. Those there are say what Bee leaves them.
      */
     paidKindsUnavailable: boolean;

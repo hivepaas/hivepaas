@@ -30,6 +30,8 @@ export type OAuth_CreateOne_Payload = {
     autoDiscoveryURL: string;
     scopes: string[];
     trustEmail: boolean;
+    teamId: string;
+    keyId: string;
 };
 
 export type OAuth_CreateOne_Req = ApiRequestBase<{ payload: OAuth_CreateOne_Payload }>;

@@ -3,7 +3,7 @@ import { cn } from "@lib/utils";
 import { ExternalLink } from "lucide-react";
 
 /*
- * What Bee leaves a Google, Microsoft or OpenID Connect sign-in provider, said
+ * What Bee leaves a Google, Microsoft, OpenID Connect or Apple sign-in provider, said
  * the same way on the list, the form and the status dialog.
  *
  * Bee allows none to be added or enabled. One that is active keeps signing people

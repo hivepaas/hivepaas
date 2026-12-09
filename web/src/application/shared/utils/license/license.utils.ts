@@ -69,9 +69,9 @@ export const LICENSE_LIMIT_COPY: Readonly<Record<ELicenseLimit, LicenseLimitCopy
     // Not a count, so it has no meter and its row is worded on its own. The nouns
     // are what the server's own refusal calls these providers.
     [ELicenseLimit.SignInProviders]: {
-        label: "Google, Microsoft and OpenID Connect sign-in",
-        one: "Google, Microsoft or OpenID Connect sign-in provider",
-        many: "Google, Microsoft or OpenID Connect sign-in providers",
+        label: "Google, Microsoft, OpenID Connect and Apple sign-in",
+        one: "Google, Microsoft, OpenID Connect or Apple sign-in provider",
+        many: "Google, Microsoft, OpenID Connect or Apple sign-in providers",
         counts: "",
     },
 };
@@ -129,7 +129,7 @@ export function overLimits(license: License): LicenseLimitUsage[] {
 }
 
 /**
- * Whether a Google, Microsoft or OpenID Connect sign-in provider can be added or
+ * Whether a Google, Microsoft, OpenID Connect or Apple sign-in provider can be added or
  * enabled: false on Bee, whose limit for them is 0 - the backend's own rule, not
  * a check of the plan's name - and true on every paid plan.
  *
@@ -151,11 +151,13 @@ const PAID_SIGN_IN_KINDS: ReadonlySet<string> = new Set<string>([
     EOAuthKind.Google,
     EOAuthKind.MicrosoftOnline,
     EOAuthKind.OpenIDConnect,
+    EOAuthKind.Apple,
 ]);
 
 /**
- * Whether a sign-in provider's kind is one Bee leaves out: signing in with a
- * company's identity provider rather than with a code host. It mirrors
+ * Whether a sign-in provider's kind is one Bee leaves out: signing in with an
+ * identity provider (a company's, Google's, Microsoft's, Apple's) rather than
+ * with a code host. It mirrors
  * IsPaidSignIn in the backend's hivepaas_app/pkg/license/limits.go, and has to
  * name the same kinds.
  */

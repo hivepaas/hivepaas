@@ -5,11 +5,13 @@ import (
 	"unicode"
 
 	vld "github.com/tiendc/go-validator"
+	"github.com/tiendc/gofn"
 
 	"github.com/hivepaas/hivepaas/hivepaas_app/base"
 	"github.com/hivepaas/hivepaas/hivepaas_app/basedto"
 	"github.com/hivepaas/hivepaas/hivepaas_app/entity"
 	"github.com/hivepaas/hivepaas/hivepaas_app/hperrors"
+	"github.com/hivepaas/hivepaas/hivepaas_app/pkg/appleid"
 	"github.com/hivepaas/hivepaas/hivepaas_app/usecase/settings"
 )
 
@@ -31,6 +33,10 @@ type OAuthBaseReq struct {
 	Scopes           []string       `json:"scopes"`
 	// TrustEmail, for an OpenID Connect provider only, takes the email it gives as verified without email_verified.
 	TrustEmail bool `json:"trustEmail"`
+	// TeamID and KeyID, for Sign in with Apple only: the Apple developer team, and the key whose private half
+	// (the .p8 file's content) is ClientSecret.
+	TeamID string `json:"teamId"`
+	KeyID  string `json:"keyId"`
 }
 
 func (req *OAuthBaseReq) ToEntity() *entity.OAuth {
@@ -44,6 +50,8 @@ func (req *OAuthBaseReq) ToEntity() *entity.OAuth {
 		AutoDiscoveryURL: req.AutoDiscoveryURL,
 		Scopes:           req.Scopes,
 		TrustEmail:       req.TrustEmail,
+		TeamID:           req.TeamID,
+		KeyID:            req.KeyID,
 	}
 }
 
@@ -76,6 +84,15 @@ func (req *OAuthBaseReq) modifyRequest() error {
 	// Only an OpenID Connect provider's emails can be trusted by the setting: every other kind tells verified ones
 	// apart by itself (see sessionuc.verifiedOAuthEmail).
 	req.TrustEmail = req.TrustEmail && req.Kind == base.OAuthKindOpenIDConnect
+	req.TeamID = strings.ToUpper(strings.TrimSpace(req.TeamID))
+	req.KeyID = strings.ToUpper(strings.TrimSpace(req.KeyID))
+	if req.Kind == base.OAuthKindApple {
+		req.ClientSecret = strings.TrimSpace(req.ClientSecret)
+		// Apple takes these two scopes and no other, and the email is what the person is signed in by.
+		req.Scopes = strings.Fields(base.OAuthScopeApple)
+	} else {
+		req.TeamID, req.KeyID = "", ""
+	}
 	req.Scopes = strings.FieldsFunc(strings.Join(req.Scopes, ","), func(r rune) bool {
 		return r == ',' || unicode.IsSpace(r)
 	})
@@ -94,6 +111,7 @@ func (req *OAuthBaseReq) modifyRequest() error {
 			req.Scopes = strings.Fields(base.OAuthScopeDefaultMicrosoftOnline)
 		case base.OAuthKindOpenIDConnect:
 			req.Scopes = strings.Fields(base.OAuthScopeDefaultOpenIDConnect)
+		case base.OAuthKindApple: // set above, whatever was asked
 		}
 	}
 	return nil
@@ -108,8 +126,11 @@ func (req *OAuthBaseReq) validate(field string) (res []vld.Validator) {
 	res = append(res, basedto.ValidateStr(&req.ClientID, true, base.IDMinLen,
 		base.IDMaxLen, field+"clientId")...)
 	res = append(res, basedto.ValidateStr(&req.ClientSecret, true, base.SecretMinLen,
-		base.SecretMaxLen, field+"clientSecret")...)
+		gofn.If(req.Kind == base.OAuthKindApple, applePrivateKeyMaxLen, base.SecretMaxLen), field+"clientSecret")...)
 	res = append(res, basedto.ValidatePlainSecret(&req.ClientSecret, field+"clientSecret")...)
+	if req.Kind == base.OAuthKindApple {
+		res = append(res, req.validateApple(field)...)
+	}
 	res = append(res, basedto.ValidateStr(&req.Organization, false, base.IDMinLen,
 		base.IDMaxLen, field+"organization")...)
 	// A GitLab or Gitea of one's own is signed in with by its three URLs together: one alone would be ignored.
@@ -123,6 +144,28 @@ func (req *OAuthBaseReq) validate(field string) (res []vld.Validator) {
 		base.URLMaxLen, field+"profileURL")...)
 	res = append(res, basedto.ValidateStr(&req.AutoDiscoveryURL, false, base.URLMinLen,
 		base.URLMaxLen, field+"autoDiscoveryURL")...)
+	return res
+}
+
+// applePrivateKeyMaxLen bounds a Sign in with Apple key's private half: a .p8 file is about 250 characters.
+const applePrivateKeyMaxLen = 1000
+
+// validateApple checks what Sign in with Apple needs besides the Services ID: the team ID, the key ID and the
+// key's private half. On an update the key may be the masked placeholder of the one stored, which is kept.
+func (req *OAuthBaseReq) validateApple(field string) (res []vld.Validator) {
+	for _, id := range []struct{ name, value string }{{"teamId", req.TeamID}, {"keyId", req.KeyID}} {
+		res = append(res, vld.Must(appleid.IDRegex.MatchString(id.value)).OnError(
+			vld.SetField(field+id.name, nil),
+			vld.SetCustomKey("ERR_VLD_APPLE_ID_INVALID"),
+		))
+	}
+	if req.ClientSecret != "" && !basedto.IsMaskedSecret(req.ClientSecret) {
+		_, err := appleid.ParsePrivateKey(req.ClientSecret)
+		res = append(res, vld.Must(err == nil).OnError(
+			vld.SetField(field+"clientSecret", nil),
+			vld.SetCustomKey("ERR_VLD_APPLE_PRIVATE_KEY_INVALID"),
+		))
+	}
 	return res
 }
 

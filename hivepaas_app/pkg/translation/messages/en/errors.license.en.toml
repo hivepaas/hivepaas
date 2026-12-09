@@ -20,7 +20,7 @@ ERR_PLAN_LIMIT_USERS = "users"
 ERR_PLAN_LIMIT_APPS = "apps"
 ERR_PLAN_LIMIT_FUNCTIONS = "functions"
 ERR_PLAN_LIMIT_PREVIEWS = "previews at a time"
-ERR_PLAN_LIMIT_SIGN_IN_PROVIDERS = "Google, Microsoft or OpenID Connect sign-in providers"
+ERR_PLAN_LIMIT_SIGN_IN_PROVIDERS = "Google, Microsoft, OpenID Connect or Apple sign-in providers"
 
 # What ERR_PLAN_FEATURE_REQUIRED calls each feature, as its FeatureName
 # (license.FeatureNameMsgID), with the ERR_ prefix for the same reason.

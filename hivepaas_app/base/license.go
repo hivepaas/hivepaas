@@ -88,7 +88,7 @@ const (
 	// they clone.
 	LicenseLimitPreviews LicenseLimit = "previews"
 	// LicenseLimitSignInProviders is the paid sign-in kinds (Google, Microsoft,
-	// OpenID Connect). It is not a count: Bee allows none to be added, and every
+	// OpenID Connect, Apple). It is not a count: Bee allows none to be added, and every
 	// other plan allows all.
 	LicenseLimitSignInProviders LicenseLimit = "sign-in-providers"
 )

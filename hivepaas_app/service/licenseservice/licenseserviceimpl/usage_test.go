@@ -32,5 +32,5 @@ func TestUsageCountsEveryLimit(t *testing.T) {
 	}, usage.Used)
 	assert.Len(t, usage.Used, len(base.AllLicenseLimits))
 	assert.Equal(t, []string{"count users", "count apps", "count functions", "count previews",
-		"count oauth [google microsoft-online openid-connect]"}, h.usage.asked)
+		"count oauth [google microsoft-online openid-connect apple]"}, h.usage.asked)
 }

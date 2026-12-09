@@ -72,6 +72,11 @@ func TestVerifiedOAuthEmailByProvider(t *testing.T) {
 		"oidc, trusted": {kind: base.OAuthKindOpenIDConnect, oauth: &entity.OAuth{TrustEmail: true},
 			user: goth.User{Email: "jane@example.com"}, want: "jane@example.com"},
 
+		"apple": {kind: base.OAuthKindApple, user: goth.User{Email: "Jane@Example.com"}, want: "jane@example.com"},
+		"apple, a relay address": {kind: base.OAuthKindApple, user: goth.User{Email: "x2k9@privaterelay.appleid.com"},
+			want: "x2k9@privaterelay.appleid.com"},
+		"apple, no email": {kind: base.OAuthKindApple, err: hperrors.ErrOAuthUserEmailNotReturned},
+
 		"an unknown kind": {kind: "myspace", user: goth.User{Email: "jane@example.com"},
 			err: hperrors.ErrOAuthEmailNotVerified},
 	}

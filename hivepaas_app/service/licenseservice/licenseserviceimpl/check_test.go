@@ -157,7 +157,7 @@ func TestPaidSignInProvidersNeedAPaidPlan(t *testing.T) {
 	assert.ErrorIs(t, err, hperrors.ErrPlanLimitReached)
 	msg, transErr := hperrors.Wrap(err).Message(translation.LangEn)
 	assert.NoError(t, transErr)
-	assert.Equal(t, "The Bee plan does not include Google, Microsoft or OpenID Connect sign-in providers. "+
+	assert.Equal(t, "The Bee plan does not include Google, Microsoft, OpenID Connect or Apple sign-in providers. "+
 		"Upgrade to add one.", msg)
 
 	h.storeKey(t, payload())

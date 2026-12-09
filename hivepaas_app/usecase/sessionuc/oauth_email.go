@@ -44,6 +44,8 @@ var oauthHTTPClient = &http.Client{Timeout: oauthEmailCheckTimeout}
 //     userPrincipalName is in a domain the tenant proved it owns, so it is taken, and mail only in that same domain.
 //   - An OpenID Connect provider says so in email_verified, unless its setting trusts every email it gives: an
 //     identity provider whose users and emails the administrator manages.
+//   - Apple gives the email in the ID token, which goth checked Apple signed for this client. Apple verified every
+//     address it gives: an Apple ID's own, or a relay one (privaterelay.appleid.com) that forwards to it.
 func (uc *UC) verifiedOAuthEmail(
 	ctx context.Context,
 	kind base.OAuthKind,
@@ -107,6 +109,12 @@ func (uc *UC) verifiedOAuthEmail(
 		}
 		if !claimTrue(user.RawData["email_verified"]) {
 			return notVerified("email_verified is not true")
+		}
+		return email, nil
+
+	case base.OAuthKindApple:
+		if email == "" {
+			return "", hperrors.Wrap(hperrors.ErrOAuthUserEmailNotReturned)
 		}
 		return email, nil
 	}

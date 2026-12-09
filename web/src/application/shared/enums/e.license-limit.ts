@@ -6,7 +6,7 @@ export const ELicenseLimit = {
     Functions: "functions",
     Previews: "previews",
     /**
-     * Google, Microsoft and OpenID Connect sign-in. Not a count: Bee allows none to
+     * Google, Microsoft, OpenID Connect and Apple sign-in. Not a count: Bee allows none to
      * be added (max 0) and every paid plan allows all (max null).
      */
     SignInProviders: "sign-in-providers",

@@ -3,8 +3,10 @@ package sessionuc
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/markbates/goth"
+	"github.com/markbates/goth/providers/apple"
 	"github.com/markbates/goth/providers/gitea"
 	"github.com/markbates/goth/providers/github"
 	"github.com/markbates/goth/providers/gitlab"
@@ -16,6 +18,8 @@ import (
 	"github.com/hivepaas/hivepaas/hivepaas_app/config"
 	"github.com/hivepaas/hivepaas/hivepaas_app/entity"
 	"github.com/hivepaas/hivepaas/hivepaas_app/hperrors"
+	"github.com/hivepaas/hivepaas/hivepaas_app/pkg/appleid"
+	"github.com/hivepaas/hivepaas/hivepaas_app/pkg/timeutil"
 	"github.com/hivepaas/hivepaas/hivepaas_app/usecase/sessionuc/sessiondto"
 )
 
@@ -62,6 +66,18 @@ func (uc *UC) InitOAuthProvider(
 
 	case base.OAuthKindMicrosoftOnline:
 		provider = microsoftonline.New(oauth.ClientID, clientSecret, callbackURL, oauth.Scopes...)
+
+	case base.OAuthKindApple:
+		// Apple's client secret is a JWT signed with the key's private half, which the setting keeps as its
+		// client secret. A new one each sign-in, good for an hour: Apple allows six months, and none is stored.
+		var secret string
+		secret, err = appleid.ClientSecret(clientSecret, oauth.TeamID, oauth.KeyID, oauth.ClientID, timeutil.NowUTC())
+		if err != nil {
+			return hperrors.Wrap(err)
+		}
+		// The two scopes are what has Apple answer with a form post, and give the email.
+		provider = apple.New(oauth.ClientID, secret, callbackURL, oauthHTTPClient,
+			strings.Fields(base.OAuthScopeApple)...)
 
 	case base.OAuthKindOpenIDConnect:
 		provider, err = openidConnect.New(oauth.ClientID, clientSecret, callbackURL,

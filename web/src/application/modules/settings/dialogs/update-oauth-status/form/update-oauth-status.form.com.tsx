@@ -218,13 +218,13 @@ interface Props {
     onHasChanges?: (dirty: boolean) => void;
     readOnly?: boolean;
     /**
-     * Whether it can be made active. Not a Google, Microsoft or OpenID Connect
+     * Whether it can be made active. Not a Google, Microsoft, OpenID Connect or Apple
      * provider that is not active on Bee: enabling one needs a paid plan.
      */
     canEnable?: boolean;
     /**
-     * Whether, once disabled, it could be enabled again. Not a Google, Microsoft
-     * or OpenID Connect provider on Bee, which keeps one that is active.
+     * Whether, once disabled, it could be enabled again. Not a Google, Microsoft,
+     * OpenID Connect or Apple provider on Bee, which keeps one that is active.
      */
     canEnableAgain?: boolean;
     /** Where a paid plan is bought, for an Upgrade link. No link when empty. */

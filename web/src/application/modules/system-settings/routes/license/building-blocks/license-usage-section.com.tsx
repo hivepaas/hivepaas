@@ -100,7 +100,7 @@ function LicenseUsageRow({ usage, plan }: { usage: LicenseLimitUsage; plan: stri
 }
 
 /**
- * Google, Microsoft and OpenID Connect sign-in is not a count: Bee includes none
+ * Google, Microsoft, OpenID Connect and Apple sign-in is not a count: Bee includes none
  * (max 0) and every paid plan all (max null). On Bee the ones set up before keep
  * signing people in; none can be added or enabled.
  */

@@ -318,7 +318,7 @@ test("once a key runs out the installation is on Bee: a Google sign-in set up be
         await expect(plan.getByRole("link", { name: "Start a 14-day trial" })).toHaveCount(0);
         await expect(
             page.getByRole("region", { name: "Usage" }).getByRole("group", {
-                name: "Google, Microsoft and OpenID Connect sign-in",
+                name: "Google, Microsoft, OpenID Connect and Apple sign-in",
             }),
         ).toContainText(/Not included on Bee · \d+ already set up keeps? signing people in/);
     });
@@ -337,7 +337,7 @@ test("once a key runs out the installation is on Bee: a Google sign-in set up be
         await page.keyboard.press("Escape");
         await expect(
             page.getByText(
-                "Google, Microsoft Online and OpenID Connect sign-in need a paid plan: this installation is on Bee.",
+                "Google, Microsoft Online, OpenID Connect and Apple sign-in need a paid plan: this installation is on Bee.",
             ),
         ).toBeVisible();
     });

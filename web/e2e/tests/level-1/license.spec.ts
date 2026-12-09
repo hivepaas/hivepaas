@@ -84,9 +84,9 @@ test.describe("System › License", () => {
             new RegExp(`^\\d+ of ${usageOf(license, "users").max} users$`),
         );
         await expect(usage.getByRole("group", { name: "Apps", exact: true })).toContainText(/\d+ apps? · no limit/);
-        await expect(usage.getByRole("group", { name: "Google, Microsoft and OpenID Connect sign-in" })).toContainText(
-            "Included",
-        );
+        await expect(
+            usage.getByRole("group", { name: "Google, Microsoft, OpenID Connect and Apple sign-in" }),
+        ).toContainText("Included");
 
         // The ID a key is bought for, copied as it is.
         const installation = page.getByRole("region", { name: "Installation", exact: true });

@@ -4,7 +4,7 @@ import { Badge } from "@components/ui/badge";
 import { OAUTH_ENABLE_NEEDS_PAID_PLAN } from "~/settings/module-shared/components/oauth-form";
 
 /**
- * What Bee leaves a Google, Microsoft or OpenID Connect provider: one that is
+ * What Bee leaves a Google, Microsoft, OpenID Connect or Apple provider: one that is
  * active keeps signing people in, and none other can be enabled.
  */
 function View({ isActive }: Props) {
@@ -12,7 +12,7 @@ function View({ isActive }: Props) {
         return (
             <Badge
                 tone="amber"
-                title="It keeps signing people in. No other Google, Microsoft or OpenID Connect provider can be added or enabled on Bee."
+                title="It keeps signing people in. No other Google, Microsoft, OpenID Connect or Apple provider can be added or enabled on Bee."
             >
                 Kept on Bee
             </Badge>

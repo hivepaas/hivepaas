@@ -45,7 +45,7 @@ export function UpdateOAuthStatusDialog() {
     // Asked for while open only: the dialog stays mounted on every Settings page.
     const { license, query: licenseQuery } = useReadableLicense({ enabled: open });
 
-    // Bee enables no Google, Microsoft or OpenID Connect provider, and keeps one
+    // Bee enables no Google, Microsoft, OpenID Connect or Apple provider, and keeps one
     // that is active. Unknown - no read of System, or the license failed - marks
     // nothing, and the server's refusal opens the plan-limit dialog instead.
     const isPaidOnBee = paidSignInAllowed(license) === false && isPaidSignInKind(oauth?.kind);

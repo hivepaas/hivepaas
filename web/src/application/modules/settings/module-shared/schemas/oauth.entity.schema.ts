@@ -17,4 +17,6 @@ export const OAuthSettingEntitySchema = SettingsBaseEntitySchema.omit({ descript
     scopes: z.array(z.string()).optional(),
     trustEmail: z.boolean().optional(),
     secretMasked: z.boolean().optional(),
+    teamId: z.string().optional(),
+    keyId: z.string().optional(),
 });

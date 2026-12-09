@@ -52,9 +52,11 @@ export function OAuthFormRoute({ mode, oauthId }: Props) {
     }
 
     const { mutate: createOAuth, isPending: isCreating } = OAuthCommands.useCreateOne({
-        onSuccess: () => {
-            toast.success("OAuth created successfully");
-            markSaved();
+        // The provider needs the callback URL, which exists once the setting does: the new setting opens, with it.
+        onSuccess: response => {
+            toast.success("OAuth created. Give the provider its callback URL.");
+            setHasChanges(false);
+            navigate.modules(ROUTE.settings.oauth.edit.$route(response.data.id), { ignorePrevPath: true });
         },
     });
     const { mutate: updateOAuth, isPending: isUpdating } = OAuthCommands.useUpdateOne({
@@ -81,6 +83,8 @@ export function OAuthFormRoute({ mode, oauthId }: Props) {
             profileURL: hasCustomURLs(values.kind) ? values.profileURL : "",
             autoDiscoveryURL: values.kind === EOAuthKind.OpenIDConnect ? values.autoDiscoveryURL : "",
             trustEmail: values.kind === EOAuthKind.OpenIDConnect && values.trustEmail,
+            teamId: values.kind === EOAuthKind.Apple ? values.teamId.trim() : "",
+            keyId: values.kind === EOAuthKind.Apple ? values.keyId.trim() : "",
             scopes: values.scopes
                 .split(",")
                 .map(item => item.trim())
@@ -146,6 +150,8 @@ export function OAuthFormRoute({ mode, oauthId }: Props) {
               autoDiscoveryURL: activeOAuth.autoDiscoveryURL ?? "",
               scopes: activeOAuth.scopes?.join(", ") ?? "",
               trustEmail: activeOAuth.trustEmail ?? false,
+              teamId: activeOAuth.teamId ?? "",
+              keyId: activeOAuth.keyId ?? "",
               default: activeOAuth.default ?? false,
           }
         : undefined;
@@ -185,6 +191,7 @@ export function OAuthFormRoute({ mode, oauthId }: Props) {
                 <RevealSecretsProvider value={{ isRevealed }}>
                     <CreateOrEditOAuthForm
                         key={`${detailId}-${revealRevision}`}
+                        callbackURL={isEditMode ? oauth?.callbackURL : undefined}
                         isPending={isPending}
                         onSubmit={onSubmit}
                         onHasChanges={setHasChanges}

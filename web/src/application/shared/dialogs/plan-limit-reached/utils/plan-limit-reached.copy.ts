@@ -38,7 +38,7 @@ export function planLimitReachedCopy(refusal: PlanLimitRefusal): PlanLimitReache
     // Not a count: Bee allows none to be added, and every paid plan allows them all.
     if (limit === ELicenseLimit.SignInProviders) {
         return {
-            title: "Google, Microsoft and OpenID Connect sign-in need a paid plan",
+            title: "Google, Microsoft, OpenID Connect and Apple sign-in need a paid plan",
             body: `${planName} does not include them. The ones already set up keep signing people in; none can be added or enabled.`,
         };
     }

@@ -31,7 +31,7 @@ An open-source, resource-efficient alternative to Heroku, Render, and Coolify fo
 * **Observe:** live logs and log history, a terminal into containers, CPU and memory metrics, and metrics of HTTP routes and outgoing calls through eBPF - no code changes.
 * **Image scanning (beta):** the images your apps run, and HivePaaS's own, scanned for known vulnerabilities with Trivy - after each deployment, daily and on demand - with the fixable ones first, ignores with a reason and an expiry, an SBOM to download, a daily report, and a CLI gate for CI.
 * **Backups:** encrypted, deduplicated backups (Kopia) to S3-compatible storage or a volume, scheduled, with restores; export, import and cloning of apps.
-* **Teams & security:** projects and environments, role-based access, API keys, an audit log, two-factor authentication, SSO (GitHub, GitLab, Google, Microsoft, OpenID Connect) and notifications.
+* **Teams & security:** projects and environments, role-based access, API keys, an audit log, two-factor authentication, SSO (GitHub, GitLab, Google, Microsoft, Apple, OpenID Connect) and notifications.
 * **API & AI:** a REST API with OpenAPI docs, and an MCP server for AI assistants.
 * **Light and safe:** written in Go, a control plane of about 300 MB; signed releases (Ed25519 and ML-DSA-65); settings that could lock you out are applied on trial and rolled back unless you confirm them.
 

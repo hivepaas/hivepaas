@@ -296,9 +296,9 @@ test("no key: a trial is offered, and there is nothing to check for a newer key"
     const usage = page.getByRole("region", { name: "Usage" });
     await expect(usage.getByRole("meter", { name: "Nodes" })).toHaveAttribute("aria-valuetext", "1 of 2 nodes");
     await expect(usage.getByRole("group", { name: "Users", exact: true })).toContainText("Full");
-    await expect(usage.getByRole("group", { name: "Google, Microsoft and OpenID Connect sign-in" })).toContainText(
-        "Not included on Bee",
-    );
+    await expect(
+        usage.getByRole("group", { name: "Google, Microsoft, OpenID Connect and Apple sign-in" }),
+    ).toContainText("Not included on Bee");
 });
 
 // Each docs page where it is wanted; and, beside the daily check, where it is
@@ -434,8 +434,8 @@ const REFUSALS: RefusalCase[] = [
         what: "paid sign-in on Bee",
         license: onBee,
         params: { Limit: "sign-in-providers", Max: 0, Plan: "bee" },
-        detail: "The Bee plan does not include Google, Microsoft or OpenID Connect sign-in providers. Upgrade to add one.",
-        title: "Google, Microsoft and OpenID Connect sign-in need a paid plan",
+        detail: "The Bee plan does not include Google, Microsoft, OpenID Connect or Apple sign-in providers. Upgrade to add one.",
+        title: "Google, Microsoft, OpenID Connect and Apple sign-in need a paid plan",
         body: "Bee does not include them. The ones already set up keep signing people in; none can be added or enabled.",
     },
     {
@@ -546,7 +546,9 @@ test("a Google sign-in the server refuses on Bee opens the plan-limit dialog fro
         .fill("e2e-client-secret");
     await page.getByRole("button", { name: "Save" }).click();
 
-    const dialog = page.getByRole("dialog", { name: "Google, Microsoft and OpenID Connect sign-in need a paid plan" });
+    const dialog = page.getByRole("dialog", {
+        name: "Google, Microsoft, OpenID Connect and Apple sign-in need a paid plan",
+    });
     await expect(dialog).toContainText("Bee does not include them.");
     await expect(dialog.getByRole("link", { name: "Upgrade" })).toHaveAttribute("href", PORTAL.pricingUrl);
     expect(refused, "the one save, refused").toBe(1);

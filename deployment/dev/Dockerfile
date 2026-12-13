@@ -55,7 +55,7 @@ RUN go install github.com/rubenv/sql-migrate/...@latest && \
 
 ############################################################
 # Build a small image
-FROM alpine:3.24
+FROM alpine:3.25
 
 RUN apk update && \
     apk add --no-cache ca-certificates make openssl postgresql-client git git-lfs openssh-client zstd lz4 docker-cli docker-cli-buildx && \

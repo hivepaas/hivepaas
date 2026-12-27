@@ -1,4 +1,5 @@
-import React, { type PropsWithChildren, useImperativeHandle } from "react";
+import type React from "react";
+import { type PropsWithChildren, useImperativeHandle } from "react";
 
 import { Field, FieldError, FieldGroup } from "@components/ui";
 import { InputNumber } from "@components/ui/input-number";

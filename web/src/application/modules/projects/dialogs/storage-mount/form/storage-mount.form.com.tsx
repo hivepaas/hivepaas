@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import type React from "react";
+import { useMemo, useState } from "react";
 
 import { Checkbox, Input } from "@components/ui";
 import { Button } from "@components/ui/button";

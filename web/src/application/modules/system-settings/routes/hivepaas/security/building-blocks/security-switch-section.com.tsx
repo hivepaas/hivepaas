@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import type React from "react";
+import { useState } from "react";
 
 import { toast } from "sonner";
 import { HivePaaSSecuritySettingsCommands, HivePaaSSecuritySettingsQueries } from "~/system-settings/data";

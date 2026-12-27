@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
+import type React from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { ROUTE } from "@/application/shared/constants";
 import { cn } from "@/lib/utils";

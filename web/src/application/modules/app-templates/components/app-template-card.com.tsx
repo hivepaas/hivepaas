@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import type React from "react";
+import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 import { Boxes, Container, Lock, Rocket, Scale, ShieldAlert, Star } from "lucide-react";

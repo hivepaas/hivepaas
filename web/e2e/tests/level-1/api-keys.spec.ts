@@ -13,7 +13,9 @@ test("an API key answers once made, shows its secret once, and stops once delete
     await page.getByRole("button", { name: "Select expiration date" }).click();
     const calendar = page.getByRole("dialog");
     await calendar.getByRole("button", { name: "Go to the Next Month" }).click();
-    await calendar.getByRole("grid").getByRole("button", { disabled: false }).first().click();
+    // A day of the month shown, not one shown from the month before it: that one may be today, already
+    // past at midnight.
+    await calendar.locator("td:not([data-outside])").getByRole("button", { disabled: false }).first().click();
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Create Key" }).click();
 

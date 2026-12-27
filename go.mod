@@ -2,7 +2,7 @@ module github.com/hivepaas/hivepaas
 
 go 1.27
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	code.gitea.io/sdk/gitea v0.25.1
@@ -138,7 +138,7 @@ require (
 	github.com/gin-contrib/sse v1.1.1 // indirect
 	github.com/go-acme/huaweicloudv3dns v0.1.225 // indirect
 	github.com/go-acme/tencentclouddnspod v1.3.131 // indirect
-	github.com/go-chi/chi/v5 v5.2.2 // indirect
+	github.com/go-chi/chi/v5 v5.3.0 // indirect
 	github.com/go-fed/httpsig v1.1.0 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect

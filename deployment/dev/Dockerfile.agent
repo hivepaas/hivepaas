@@ -29,7 +29,7 @@ RUN make build-agent
 
 ############################################################
 # Build a small image
-FROM alpine:3.24
+FROM alpine:3.25
 WORKDIR /hivepaas
 
 

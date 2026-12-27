@@ -21,6 +21,12 @@
 # install, fill in deployment/release/install.env and pass it with --config;
 # see --help.
 #
+# To try HivePaaS out, it also installs on a Mac, run as the user rather than
+# with sudo (`bash install.sh`): HivePaaS then runs in the Linux VM of Docker
+# Desktop, OrbStack or Colima, which has to be installed and running, and keeps
+# its data in the user's home directory. It installs in WSL 2 on Windows as on
+# any Linux, and says what WSL changes. Neither is for serving apps.
+#
 # For tests only:
 #   HIVEPAAS_INSTALL_LIB=1       define the functions and stop (install_test.sh)
 #   HIVEPAAS_INSTALL_FILES_DIR   copy the stack files from this directory
@@ -121,6 +127,66 @@ print_logo() {
     "   ${d}▀██▀${r}  ${a}▀██▀${r}       ${a}░░      ░░ ░░    ░░     ░░░░░░ ░░        ░░░░░░░░  ░░░░░░░░ ░░░░░░░░${r}"
 }
 
+# ----------------------------------------------------------------- Platform
+
+# HOST_OS: linux; macos, where HivePaaS runs in the Linux VM of Docker Desktop,
+# OrbStack or Colima, to try it out; or what `uname -s` says of another, which
+# preflight refuses. Empty until detect_platform runs - the tests leave it so -
+# and taken for linux. WSL: 2 or 1 inside that WSL, empty elsewhere.
+HOST_OS='' WSL=''
+# DOCKER_RUNTIME: on macOS, what runs Docker's VM, for messages.
+DOCKER_RUNTIME='Docker'
+
+# wsl_version OSRELEASE: 2 or 1 for the kernel release WSL 2 or WSL 1 runs -
+# 6.6.87.2-microsoft-standard-WSL2, 4.4.0-19041-Microsoft - nothing for another.
+wsl_version() {
+  case "$(lowercase "$1")" in
+    *microsoft-standard* | *wsl2*) printf '2' ;;
+    *microsoft*) printf '1' ;;
+  esac
+}
+
+detect_platform() {
+  local os osrelease=''
+  os=$(uname -s)
+  case "$os" in
+    Linux) HOST_OS=linux ;;
+    Darwin) HOST_OS=macos ;;
+    *) HOST_OS=$os ;;
+  esac
+  if [ "$HOST_OS" = linux ] && [ -r "$PROC_DIR/sys/kernel/osrelease" ]; then
+    IFS= read -r osrelease <"$PROC_DIR/sys/kernel/osrelease" || true
+  fi
+  WSL=$(wsl_version "$osrelease")
+}
+
+# trial_host: a Mac, or WSL - a machine HivePaaS is tried out on, not one that
+# serves apps.
+trial_host() {
+  [ "$HOST_OS" = macos ] || [ -n "$WSL" ]
+}
+
+# install_command: how this installer is run here.
+install_command() {
+  if [ "$HOST_OS" = macos ]; then printf 'bash install.sh'; else printf 'sudo bash install.sh'; fi
+}
+
+# default_data_dir: the app data directory unless one is given: on macOS in the
+# home directory, which Docker's VM is given; /var/lib/hivepaas elsewhere.
+default_data_dir() {
+  if [ "$HOST_OS" = macos ]; then
+    normalize_dir "$HOME/.hivepaas"
+  else
+    printf '/var/lib/hivepaas'
+  fi
+}
+
+# default_app_domain: the app domain unless one is given: on a trial host a
+# name under localhost, which needs no DNS; none elsewhere.
+default_app_domain() {
+  if trial_host; then printf 'hivepaas.localhost'; fi
+}
+
 # ------------------------------------------------------------------- Checks
 
 # Suffixes under which a registrable domain has three labels, not two. No list
@@ -217,7 +283,25 @@ valid_data_dir() {
       return 1
       ;;
   esac
+  # On macOS, inside a home directory or a volume - what Docker's VM is given
+  # - and not the whole of one, which a reset would delete.
+  if [ "$HOST_OS" = macos ]; then
+    case "$dir/" in
+      /Users/*/*/* | /Volumes/*/*/*) ;;
+      *) return 1 ;;
+    esac
+  fi
   return 0
+}
+
+# data_dir_error: what a data directory valid_data_dir refuses should be.
+data_dir_error() {
+  if [ "$HOST_OS" = macos ]; then
+    printf '%s' "Enter an absolute path of letters, digits, '.', '_' and '-' inside your home directory," \
+      " such as $(default_data_dir)."
+  else
+    printf '%s' "Enter an absolute path of letters, digits, '.', '_' and '-', outside the system's directories."
+  fi
 }
 
 # valid_project_data_dir: a data directory that is not the app data directory
@@ -388,9 +472,15 @@ release_payload() {
   payload=$(jq -r '.payload // empty' "$1" 2>/dev/null) || return 1
   want=$(jq -r '.sha256 // empty' "$1" 2>/dev/null) || return 1
   if [ -z "$payload" ] || [ -z "$want" ]; then return 1; fi
-  got=$(printf '%s' "$payload" | base64 -d | sha256_of) || return 1
+  got=$(printf '%s' "$payload" | b64_decode | sha256_of) || return 1
   if [ "$got" != "$want" ]; then return 2; fi
-  printf '%s' "$payload" | base64 -d
+  printf '%s' "$payload" | b64_decode
+}
+
+# b64_decode: stdin, base64-decoded. macOS's base64 decodes with -D, which
+# older ones alone know; BusyBox's with -d, and no long option.
+b64_decode() {
+  if [ "$HOST_OS" = macos ]; then base64 -D; else base64 -d; fi
 }
 
 # The image that checks release.signed.json's signatures (tools/releaseverify),
@@ -518,9 +608,23 @@ route_src() {
   awk '{for (i = 1; i < NF; i++) if ($i == "src") {print $(i + 1); exit}}'
 }
 
+# route_interface: the interface in macOS's `route -n get` output, read from
+# stdin.
+route_interface() {
+  awk '$1 == "interface:" {print $2; exit}'
+}
+
 # host_ip: this host's address on its default route.
 host_ip() {
-  local ip
+  local ip iface
+  if [ "$HOST_OS" = macos ]; then
+    iface=$(route -n get 1.1.1.1 2>/dev/null | route_interface) || return 1
+    [ -n "$iface" ] || return 1
+    ip=$(ipconfig getifaddr "$iface" 2>/dev/null) || return 1
+    valid_ipv4 "$ip" || return 1
+    printf '%s' "$ip"
+    return 0
+  fi
   command -v ip >/dev/null 2>&1 || return 1
   ip=$(ip route get 1.1.1.1 2>/dev/null | route_src) || return 1
   valid_ipv4 "$ip" || return 1
@@ -898,7 +1002,7 @@ write_secret_file() {
     cat >"$1.tmp" <<EOF
 # HivePaaS's own settings. The app reads this file whenever it starts, and
 # writes it when its secret is rotated or a security setting is saved in the
-# dashboard. It must stay readable by root alone (0600): the app refuses more.
+# dashboard. It must stay readable by its owner alone (0600): the app refuses more.
 #
 # Every other setting is the environment of the HivePaaS services:
 #   docker service inspect hivepaas_app --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}'
@@ -1070,15 +1174,13 @@ ask_questions() {
   fi
   answer HIVEPAAS_APP_DOMAIN "App domain, the dashboard's address (e.g. hivepaas.example.com or hivepaas.localhost)" \
     valid_domain \
-    "Enter a domain name of two labels or more, like hivepaas.example.com."
+    "Enter a domain name of two labels or more, like hivepaas.example.com." "$(default_app_domain)"
   normalize_settings
   if [ -n "${HIVEPAAS_APP_DOMAIN:-}" ]; then
     answer HIVEPAAS_ROOT_DOMAIN "Root domain, which apps get subdomains of" valid_root_domain \
       "Enter the app domain or a domain it is under, like example.com." "$(root_domain_of "$HIVEPAAS_APP_DOMAIN")"
   fi
-  answer HIVEPAAS_DATA_DIR "App data directory" valid_data_dir \
-    "Enter an absolute path of letters, digits, '.', '_' and '-', outside the system's directories." \
-    /var/lib/hivepaas
+  answer HIVEPAAS_DATA_DIR "App data directory" valid_data_dir "$(data_dir_error)" "$(default_data_dir)"
   normalize_settings
   answer HIVEPAAS_PROJECT_DATA_DIR "Project data directory" valid_project_data_dir \
     "Enter an absolute path outside the system's directories, and not the app data directory or one above it." \
@@ -1310,22 +1412,49 @@ install_tools() {
 check_resources() {
   local cpus mem_mb disk_mb
   cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null) || cpus=
-  if [ -n "$cpus" ] && [ "$cpus" -lt 4 ]; then
-    warn "This server has $cpus CPU(s); 4 or more are recommended."
-  fi
   mem_mb=$(awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo 2>/dev/null) || mem_mb=
-  if [ -n "$mem_mb" ] && [ "$mem_mb" -lt 7500 ]; then
-    warn "This server has $((mem_mb / 1024)).$(((mem_mb % 1024) * 10 / 1024)) GB of memory; 8 GB or more is recommended."
-  fi
+  check_cpus_memory "This server" "$cpus" "$mem_mb"
   disk_mb=$(df -Pm /var/lib 2>/dev/null | awk 'NR == 2 {print $2}') || disk_mb=
   if [ -n "$disk_mb" ] && [ "$disk_mb" -lt 89600 ]; then
     warn "The disk of /var/lib holds $((disk_mb / 1024)) GB; 100 GB or more is recommended."
   fi
 }
 
+# check_cpus_memory WHAT CPUS MEM_MB [HINT]: the warnings of check_resources,
+# for WHAT - this server, or Docker's VM - and what to do about them.
+check_cpus_memory() {
+  if [ -n "$2" ] && [ "$2" -lt 4 ]; then
+    warn "$1 has $2 CPU(s); 4 or more are recommended.${4:+ $4}"
+  fi
+  if [ -n "$3" ] && [ "$3" -lt 7500 ]; then
+    warn "$1 has $(($3 / 1024)).$((($3 % 1024) * 10 / 1024)) GB of memory; 8 GB or more is recommended.${4:+ $4}"
+  fi
+}
+
+# check_vm_resources: on macOS, what Docker's VM is given, which is what
+# HivePaaS and its apps run in - not what the Mac has.
+check_vm_resources() {
+  local cpus mem
+  read -r cpus mem <<<"$(docker info --format '{{.NCPU}} {{.MemTotal}}' 2>/dev/null)" || true
+  if [[ ! ${cpus:-} =~ ^[0-9]+$ ]]; then cpus=''; fi
+  if [[ ! ${mem:-} =~ ^[0-9]+$ ]]; then mem=''; else mem=$((mem / 1048576)); fi
+  check_cpus_memory "Docker's VM" "$cpus" "$mem" "$DOCKER_RUNTIME's settings give it more."
+}
+
 preflight() {
+  case "$HOST_OS" in
+    macos)
+      preflight_macos
+      return 0
+      ;;
+    linux | '') ;;
+    *) die "HivePaaS installs on Linux, or on macOS to try it out; this is $HOST_OS. On Windows, run it in WSL 2." ;;
+  esac
+  if [ "$WSL" = 1 ]; then
+    die "This is WSL 1, which cannot run Docker. Make this distribution WSL 2 - in Windows:" \
+      "'wsl --set-version <distribution> 2' - then run the installer again."
+  fi
   if [ "$(id -u)" -ne 0 ]; then die "Run the installer as root, e.g. with sudo."; fi
-  if [ "$(uname -s)" != Linux ]; then die "HivePaaS runs on Linux."; fi
   if [ ! -r /etc/os-release ]; then die "Cannot tell which Linux this is: /etc/os-release is missing."; fi
   read_os_release /etc/os-release
   PKG_MANAGER=$(package_manager_of "$OS_ID" "$OS_ID_LIKE") ||
@@ -1333,8 +1462,43 @@ preflight() {
       "Fedora, RHEL, CentOS, Rocky, AlmaLinux, Oracle Linux and Amazon Linux; SLES and openSUSE;" \
       "Arch and Manjaro; and Alpine."
   ok "$OS_NAME ($PKG_MANAGER)"
+  if [ "$WSL" = 2 ]; then preflight_wsl; fi
   check_resources
   install_tools
+}
+
+# preflight_wsl: WSL 2 runs HivePaaS as any Linux does, once systemd starts
+# Docker - unless a Docker runs here already; what it changes is said, and
+# HivePaaS installed all the same.
+preflight_wsl() {
+  if ! has_systemd && ! docker_answers; then
+    die "This WSL distribution runs without systemd, which starts Docker. Turn it on - '[boot]' and" \
+      "'systemd=true' in /etc/wsl.conf - run 'wsl --shutdown' in Windows, then run the installer again."
+  fi
+  warn "This is WSL 2 on Windows: HivePaaS installs here to try it out, not to serve apps."
+  info "  - Windows stops WSL a little after its last terminal closes, and does not start it when it"
+  info "    boots: HivePaaS stops with it."
+  info "  - Ports are forwarded to this Windows machine's localhost. Other machines reach HivePaaS only"
+  info "    with networkingMode=mirrored in %UserProfile%\\.wslconfig (Windows 11)."
+  info "  - A name under localhost, such as hivepaas.localhost, makes an app domain that needs no DNS."
+}
+
+# preflight_macos: the Mac's part - the user, not root, and the tools the
+# installer runs. Docker is checked next, and its VM's size with it.
+preflight_macos() {
+  local tool missing=''
+  if [ "$(id -u)" -eq 0 ]; then
+    die "On macOS, run the installer as yourself, without sudo ('bash install.sh'): HivePaaS keeps its" \
+      "data in your home directory, and Docker answers you there."
+  fi
+  ok "macOS $(sw_vers -productVersion 2>/dev/null): HivePaaS runs in Docker's Linux VM, to try it out."
+  for tool in curl openssl jq; do
+    if ! command -v "$tool" >/dev/null 2>&1; then missing="$missing $tool"; fi
+  done
+  if [ -n "$missing" ]; then
+    die "Missing:$missing. Install it with Homebrew ('brew install$missing'), then run the installer again."
+  fi
+  ok "curl, openssl and jq are here."
 }
 
 make_swap_file() {
@@ -1531,8 +1695,59 @@ kernel_modules_gone() {
   [ ! -d "$MODULES_DIR/$(uname -r)" ]
 }
 
+# docker_runtime INFO: what runs Docker on a Mac, from `docker info`'s
+# "OperatingSystem|Name": Docker Desktop, OrbStack or Colima, whose VMs are
+# named for them; plain Docker for another.
+docker_runtime() {
+  case "$1" in
+    *"Docker Desktop"*) printf 'Docker Desktop' ;;
+    *OrbStack* | *"|orbstack") printf 'OrbStack' ;;
+    *"|colima" | *"|colima-"*) printf 'Colima' ;;
+    *) printf 'Docker' ;;
+  esac
+}
+
+# ensure_docker_macos: Docker as the person installed it - Docker Desktop,
+# OrbStack or Colima, each with Docker's Linux VM. The installer neither
+# installs nor upgrades it, nor turns its settings.
+ensure_docker_macos() {
+  if ! command -v docker >/dev/null 2>&1; then
+    die "Docker is not installed. On macOS, HivePaaS runs in the Linux VM of Docker Desktop, OrbStack or" \
+      "Colima: install one and start it, then run the installer again."
+  fi
+  docker info >/dev/null 2>&1 ||
+    die "Docker does not answer. Start Docker Desktop, OrbStack or Colima, then run the installer again."
+  DOCKER_RUNTIME=$(docker_runtime "$(docker info --format '{{.OperatingSystem}}|{{.Name}}' 2>/dev/null)")
+  read_docker_versions
+  docker_new_enough ||
+    die "Docker $DOCKER_VERSION (API $DOCKER_API) is older than HivePaaS needs ($MIN_DOCKER_VERSION, API" \
+      "$MIN_DOCKER_API). Update $DOCKER_RUNTIME, then run the installer again."
+  ok "Docker $DOCKER_VERSION (API $DOCKER_API), in $DOCKER_RUNTIME's VM"
+  check_vm_resources
+}
+
+# refuse_docker_desktop_wsl: in WSL, a Docker that is Docker Desktop's, shared
+# into the distribution, runs in Docker Desktop's VM: the agent, which reads
+# the host at /host, would find that VM there, not this distribution and the
+# data HivePaaS keeps in it.
+refuse_docker_desktop_wsl() {
+  [ -n "$WSL" ] || return 0
+  case "$(docker info --format '{{.OperatingSystem}}' 2>/dev/null)" in
+    *"Docker Desktop"*)
+      die "This Docker is Docker Desktop's, shared into WSL; HivePaaS needs Docker Engine in this" \
+        "distribution itself. Turn Docker Desktop's WSL integration off for it (Settings > Resources >" \
+        "WSL integration), then run the installer again: it installs Docker Engine here."
+      ;;
+  esac
+}
+
 ensure_docker() {
   local latest just_installed=0
+  if [ "$HOST_OS" = macos ]; then
+    ensure_docker_macos
+    return 0
+  fi
+  if docker_answers; then refuse_docker_desktop_wsl; fi
   if ! command -v docker >/dev/null 2>&1; then
     confirm "Docker is not installed. Install it now?" ||
       die "HivePaaS needs Docker $MIN_DOCKER_VERSION or newer. Install it, then run the installer again."
@@ -1706,7 +1921,8 @@ ensure_swarm() {
       if clash=$(local_pool_clash "$SWARM_DEFAULT_POOL"); then die_pool_clash "$clash" "$SWARM_DEFAULT_POOL"; fi
       # A host with more than one address has swarm init refuse to guess which
       # to advertise; the default route's is the one other nodes would reach.
-      if [ -n "$HOST_IP" ]; then
+      # Not on macOS: the swarm is in Docker's VM, whose address is not the Mac's.
+      if [ -n "$HOST_IP" ] && [ "$HOST_OS" != macos ]; then
         docker swarm init --advertise-addr "$HOST_IP" >/dev/null || die "docker swarm init failed; see above."
       else
         docker swarm init >/dev/null || die "docker swarm init failed; see above."
@@ -2032,6 +2248,79 @@ resolve_images() {
   fi
 }
 
+# ------------------------------------------------------------------- macOS
+#
+# On a Mac the stack runs in Docker's Linux VM. Docker gives the VM the Mac's
+# directories - a bind of /Users/me/.hivepaas works as written - but the agent,
+# which reads the VM's / at /host, can find a directory there as a symbolic
+# link: Docker Desktop's /Users leads to /host_mnt/Users. Followed inside the
+# agent's container, where /host_mnt does not exist, it leads nowhere, and
+# every file the agent reads or writes in a data directory - an upload, a
+# backup - is "not found". The agent is given the directory where the link
+# leads, as deployment/local/hivepaas.darwin.yaml does for development.
+
+# top_dirs DIR...: the first directory of each path, once each: /Users for
+# /Users/me/.hivepaas.
+top_dirs() {
+  local dir top seen=' '
+  for dir in "$@"; do
+    top=${dir#/}
+    top=/${top%%/*}
+    case "$seen" in *" $top "*) continue ;; esac
+    seen="$seen$top "
+    printf '%s\n' "$top"
+  done
+}
+
+# VM_LINKS_SCRIPT: run in a throwaway container with the VM's / at /host, for
+# each directory it is given: "DIR TARGET" where the VM has DIR as a symbolic
+# link to the absolute TARGET.
+# shellcheck disable=SC2016 # expanded in the container
+VM_LINKS_SCRIPT='for dir in "$@"; do
+  target=$(readlink "/host$dir") || continue
+  case "$target" in /*) printf "%s %s\n" "$dir" "$target" ;; esac
+done'
+
+# macos_overlay LINKS: the stack file that gives the agent each link's target,
+# from "DIR TARGET" lines; nothing when there are none.
+macos_overlay() {
+  local dir target binds=''
+  while read -r dir target; do
+    if [ -n "$dir" ] && [ -n "$target" ]; then binds="$binds      - $dir:$target"$'\n'; fi
+  done <<<"$1"
+  if [ -z "$binds" ]; then return 0; fi
+  printf '# Written by install.sh on macOS: the agent is given the directories that\n'
+  printf "# Docker's VM has as symbolic links, where they lead. install.sh says why.\n"
+  printf 'services:\n  agent:\n    volumes:\n%s' "$binds"
+}
+
+# write_macos_overlay FILE: macos_overlay for the data directories, into FILE,
+# once Docker's VM is found to see them; fails when there is nothing to write.
+# Both are read in throwaway containers of the agent's image, with no network.
+write_macos_overlay() {
+  local links overlay
+  if [ ! -f "$1" ]; then
+    docker run --rm --network none -v "$HIVEPAAS_DATA_DIR:/hp/data:ro" \
+      -v "$HIVEPAAS_PROJECT_DATA_DIR:/hp/projects:ro" --entrypoint sh "$HIVEPAAS_IMAGE_AGENT" \
+      -c 'test -f /hp/data/hivepaas.toml && test -d /hp/projects' >/dev/null 2>&1 ||
+      die "Docker's VM does not see $HIVEPAAS_DATA_DIR or $HIVEPAAS_PROJECT_DATA_DIR: $DOCKER_RUNTIME gives" \
+        "it only some of the Mac's directories. Give it these (Docker Desktop: Settings > Resources > File" \
+        "sharing; Colima: mounts in its colima.yaml), or install inside your home directory; then run the" \
+        "installer again."
+    # shellcheck disable=SC2046 # one word a directory: valid_data_dir has no spaces
+    links=$(docker run --rm --network none -v /:/host:ro --entrypoint sh "$HIVEPAAS_IMAGE_AGENT" \
+      -c "$VM_LINKS_SCRIPT" sh $(top_dirs "$HIVEPAAS_DATA_DIR" "$HIVEPAAS_PROJECT_DATA_DIR") 2>/dev/null) ||
+      die "Could not read Docker's VM with $HIVEPAAS_IMAGE_AGENT; see 'docker run $HIVEPAAS_IMAGE_AGENT'."
+    overlay=$(macos_overlay "$links")
+    if [ -z "$overlay" ]; then
+      : >"$1"
+    else
+      printf '%s\n' "$overlay" >"$1"
+    fi
+  fi
+  [ -s "$1" ]
+}
+
 # deploy_stack HOLD_APP: docker stack deploy with the settings in the
 # environment it interpolates. HOLD_APP=1 deploys the app with no replicas, for
 # start_app to start once the database is migrated and every service tuned: a
@@ -2039,6 +2328,9 @@ resolve_images() {
 deploy_stack() {
   local -a files=(-c "$WORK_DIR/hivepaas.yaml")
   if [ "$1" = 1 ]; then files+=(-c "$WORK_DIR/hivepaas.first-boot.yaml"); fi
+  if [ "$HOST_OS" = macos ] && write_macos_overlay "$WORK_DIR/hivepaas.macos.yaml"; then
+    files+=(-c "$WORK_DIR/hivepaas.macos.yaml")
+  fi
   (
     HIVEPAAS_APP_ENV=$(app_env_of_channel "$HIVEPAAS_CHANNEL")
     export HIVEPAAS_APP_ENV HIVEPAAS_APP_DOMAIN HIVEPAAS_ROOT_DOMAIN HIVEPAAS_TIMEZONE \
@@ -2377,7 +2669,7 @@ finish_install() {
 silent_hint() {
   info "To install without questions, fill in the settings file and pass it:"
   info "  curl -fsSLO $REPO_RAW/$(install_ref)/deployment/release/install.env"
-  info "  sudo bash install.sh --config install.env --yes"
+  info "  $(install_command) --config install.env --yes"
 }
 
 print_done() {
@@ -2410,6 +2702,11 @@ print_done() {
     info "  and reopen the browser: an open browser keeps the certificate it was first shown."
   fi
   warn "After a restart, HivePaaS can take 30 to 60 seconds to answer."
+  if [ "$HOST_OS" = macos ]; then
+    warn "HivePaaS runs while $DOCKER_RUNTIME does: it stops when Docker quits or the Mac sleeps."
+  elif [ -n "$WSL" ]; then
+    warn "HivePaaS runs while WSL does: Windows stops it a little after its last terminal closes."
+  fi
   warn "$(secret_file) holds the app secret, the only key to your encrypted data."
   info "  Keep a copy of it somewhere other than this server."
   info "The other settings are the environment of the services: docker service inspect hivepaas_app"
@@ -2502,7 +2799,7 @@ reset_dirs() {
   local env data project
   env=$(service_env app)
   data=${HIVEPAAS_DATA_DIR:-$(env_value HP_STORAGE_HOST_DIR "$env")}
-  data=$(normalize_dir "${data:-/var/lib/hivepaas}")
+  data=$(normalize_dir "${data:-$(default_data_dir)}")
   project=${HIVEPAAS_PROJECT_DATA_DIR:-$(env_value HP_STORAGE_PROJECT_DATA_HOST_DIR "$env")}
   project=$(normalize_dir "${project:-$data/project_data}")
   if ! valid_data_dir "$data" || ! hivepaas_data_dir "$data"; then return 0; fi
@@ -2662,10 +2959,12 @@ usage() {
   cat <<'USAGE'
 Usage: install.sh [--yes] [--config FILE] [--redeploy] [--reset]
 
-Installs HivePaaS on this server, as root. The app secret is written to
-<app data>/hivepaas.toml - back that file up - and every other setting is the
-environment of the HivePaaS services, where a second run reads it back.
-Running it again finishes an interrupted install or re-checks the host.
+Installs HivePaaS on this server, as root - or, to try it out, on a Mac, as
+yourself, in the Linux VM of Docker Desktop, OrbStack or Colima. The app
+secret is written to <app data>/hivepaas.toml - back that file up - and every
+other setting is the environment of the HivePaaS services, where a second run
+reads it back. Running it again finishes an interrupted install or re-checks
+the host.
 
 Options:
   -y, --yes        answer yes to installing or upgrading Docker and to the
@@ -2686,18 +2985,20 @@ Settings, from the environment or --config (the environment wins):
   HIVEPAAS_ADMIN_PASSWORD      the admin's password, 10 characters or more
   HIVEPAAS_APP_DOMAIN          the dashboard's domain, e.g. hivepaas.example.com or
                                hivepaas.localhost, to try HivePaaS on this machine
+                               (default on macOS and in WSL: hivepaas.localhost)
   HIVEPAAS_ROOT_DOMAIN         the domain apps get subdomains of (default: from the app domain)
   HIVEPAAS_APP_SECRET          the key stored secrets are encrypted with, 32 characters or
                                more, no spaces, quotes or backslashes (default: generated)
-  HIVEPAAS_DATA_DIR            HivePaaS's data (default: /var/lib/hivepaas)
+  HIVEPAAS_DATA_DIR            HivePaaS's data (default: /var/lib/hivepaas; on macOS
+                               ~/.hivepaas, and always inside a home directory)
   HIVEPAAS_PROJECT_DATA_DIR    projects' data (default: <data dir>/project_data)
   HIVEPAAS_TIMEZONE            the timezone scheduled jobs' hours are read in, a zone name
                                such as America/New_York (default: the server's, or UTC)
   HIVEPAAS_CHANNEL             beta or stable (default: beta)
-  HIVEPAAS_SWAP=false          do not add a swap file
+  HIVEPAAS_SWAP=false          do not add a swap file (Linux)
   HIVEPAAS_SWAP_SIZE_MB        the swap file's size (default: 2048)
-  HIVEPAAS_EARLYOOM=false      do not install earlyoom
-  HIVEPAAS_UPGRADE_DOCKER=true upgrade Docker to its latest release without asking
+  HIVEPAAS_EARLYOOM=false      do not install earlyoom (Linux)
+  HIVEPAAS_UPGRADE_DOCKER=true upgrade Docker to its latest release without asking (Linux)
   HIVEPAAS_EXISTING_DB         keep or reset, when this server has the database of an
                                earlier HivePaaS; asked when not set, and never assumed
   HIVEPAAS_DB_PASSWORD         with keep: the database's password, when
@@ -2716,7 +3017,7 @@ USAGE
   # The settings file of the release this installer came with, as silent_hint
   # gives it: the repository's copy reads main.
   printf '  curl -fsSLO %s/%s/deployment/release/install.env\n' "$REPO_RAW" "$(install_ref)"
-  printf '  sudo bash install.sh --config install.env --yes\n'
+  printf '  %s --config install.env --yes\n' "$(install_command)"
 }
 
 parse_args() {
@@ -2766,6 +3067,7 @@ main() {
   trap 'on_error $? $LINENO' ERR
   trap cleanup EXIT
   INSTALLER_ARGS=("$@")
+  detect_platform
   parse_args "$@"
   setup_colors
   if sudo_rs=$(sudo_rs_stuck "$$"); then refuse_sudo_rs "$sudo_rs" "$@"; fi
@@ -2807,8 +3109,12 @@ main() {
   fi
 
   step "Host memory"
-  setup_swap || true
-  setup_earlyoom || true
+  if [ "$HOST_OS" = macos ]; then
+    info "Left to $DOCKER_RUNTIME: memory and swap are its VM's, set in its settings."
+  else
+    setup_swap || true
+    setup_earlyoom || true
+  fi
 
   step "Swarm"
   ensure_swarm

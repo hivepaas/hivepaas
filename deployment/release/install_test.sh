@@ -1612,6 +1612,277 @@ test_offer_reset_not_offered() {
   check_fails "nor in a subshell, whose caller offers it" test -f "$TMP/reset-install"
 }
 
+# ------------------------------------------------------- macOS and WSL
+
+test_wsl_version() {
+  check "WSL 2" 2 "$(wsl_version 6.6.87.2-microsoft-standard-WSL2)"
+  check "WSL 2, an older kernel" 2 "$(wsl_version 5.15.167.4-microsoft-standard-WSL2)"
+  check "WSL 2, a kernel of one's own" 2 "$(wsl_version 6.6.0-custom-WSL2)"
+  check "WSL 1" 1 "$(wsl_version 4.4.0-19041-Microsoft)"
+  check "Linux" "" "$(wsl_version 6.17.1-arch1-1)"
+  check "nothing read" "" "$(wsl_version '')"
+}
+
+test_detect_platform() {
+  PROC_DIR=$TMP/proc-platform
+  mkdir -p "$PROC_DIR/sys/kernel"
+  printf '6.6.87.2-microsoft-standard-WSL2\n' >"$PROC_DIR/sys/kernel/osrelease"
+  uname() { printf 'Linux'; }
+  detect_platform
+  check "WSL 2: linux" linux "$HOST_OS"
+  check "and WSL 2" 2 "$WSL"
+  check_ok "a trial host" trial_host
+  check "which defaults the app domain" hivepaas.localhost "$(default_app_domain)"
+  check "and is installed with sudo" "sudo bash install.sh" "$(install_command)"
+  printf '6.17.1-arch1-1\n' >"$PROC_DIR/sys/kernel/osrelease"
+  detect_platform
+  check "Linux: no WSL" "" "$WSL"
+  check_fails "not a trial host" trial_host
+  check "no default app domain" "" "$(default_app_domain)"
+  uname() { printf 'Darwin'; }
+  detect_platform
+  check "macOS" macos "$HOST_OS"
+  check "never WSL" "" "$WSL"
+  check_ok "a trial host" trial_host
+  check "installed as the user" "bash install.sh" "$(install_command)"
+  uname() { printf 'FreeBSD'; }
+  detect_platform
+  check "another, named" FreeBSD "$HOST_OS"
+}
+
+test_preflight_refuses() {
+  local out
+  HOST_OS=FreeBSD
+  out=$( (preflight) 2>&1)
+  check "another OS stops" 1 "$?"
+  check_contains "and says where it installs" "$out" "on macOS to try it out; this is FreeBSD"
+  HOST_OS=linux WSL=1
+  out=$( (preflight) 2>&1)
+  check "WSL 1 stops" 1 "$?"
+  check_contains "and says what to do" "$out" "wsl --set-version"
+}
+
+test_preflight_wsl() {
+  local out
+  WSL=2
+  has_systemd() { return 1; }
+  docker_answers() { return 1; }
+  out=$( (preflight_wsl) 2>&1)
+  check "no systemd and no Docker stops" 1 "$?"
+  check_contains "and says how to turn it on" "$out" "systemd=true"
+  docker_answers() { return 0; }
+  out=$( (preflight_wsl) 2>&1)
+  check "a Docker running without systemd goes on" 0 "$?"
+  has_systemd() { return 0; }
+  docker_answers() { return 1; }
+  out=$( (preflight_wsl) 2>&1)
+  check "systemd goes on" 0 "$?"
+  check_contains "and says it is for trying out" "$out" "to try it out, not to serve apps"
+  check_contains "and how others reach it" "$out" "networkingMode=mirrored"
+}
+
+test_preflight_macos() {
+  local out
+  HOST_OS=macos
+  id() { printf '0'; }
+  out=$( (preflight) 2>&1)
+  check "macOS as root stops" 1 "$?"
+  check_contains "and says to run it as oneself" "$out" "without sudo"
+  id() { printf '501'; }
+  sw_vers() { printf '26.1'; }
+  out=$( (preflight) 2>&1)
+  check "as the user goes on" 0 "$?"
+  check_contains "naming macOS" "$out" "macOS 26.1"
+}
+
+test_refuse_docker_desktop_wsl() {
+  local out
+  docker() { printf 'Docker Desktop'; }
+  WSL=''
+  (refuse_docker_desktop_wsl)
+  check "outside WSL: left alone" 0 "$?"
+  WSL=2
+  out=$( (refuse_docker_desktop_wsl) 2>&1)
+  check "Docker Desktop's in WSL stops" 1 "$?"
+  check_contains "and says what to turn off" "$out" "WSL integration"
+  docker() { printf 'Ubuntu 24.04.3 LTS'; }
+  (refuse_docker_desktop_wsl)
+  check "Docker Engine in WSL goes on" 0 "$?"
+}
+
+test_docker_runtime() {
+  check "Docker Desktop" "Docker Desktop" "$(docker_runtime 'Docker Desktop|docker-desktop')"
+  check "OrbStack" OrbStack "$(docker_runtime 'OrbStack|orbstack')"
+  check "OrbStack, by its VM's name" OrbStack "$(docker_runtime 'Ubuntu 24.04|orbstack')"
+  check "Colima" Colima "$(docker_runtime 'Ubuntu 24.04.2 LTS|colima')"
+  check "a Colima profile" Colima "$(docker_runtime 'Ubuntu 24.04.2 LTS|colima-work')"
+  check "another" Docker "$(docker_runtime 'Ubuntu 24.04.2 LTS|builder')"
+}
+
+test_check_vm_resources() {
+  local out
+  DOCKER_RUNTIME='Docker Desktop'
+  docker() { printf '2 4102029312\n'; }
+  out=$(check_vm_resources 2>&1)
+  check_contains "the VM's CPUs" "$out" "Docker's VM has 2 CPU(s); 4 or more are recommended."
+  check_contains "the VM's memory" "$out" "Docker's VM has 3.8 GB of memory"
+  check_contains "and where to give it more" "$out" "Docker Desktop's settings give it more."
+  docker() { printf '8 16766976000\n'; }
+  check "enough says nothing" "" "$(check_vm_resources 2>&1)"
+  docker() { return 1; }
+  check "unread says nothing" "" "$(check_vm_resources 2>&1)"
+}
+
+test_valid_data_dir_macos() {
+  local d
+  HOST_OS=macos
+  for d in /Users/me/.hivepaas /Users/me/hivepaas/data /Volumes/Data/hivepaas; do
+    check_ok "macOS data dir $d" valid_data_dir "$d"
+  done
+  for d in /var/lib/hivepaas /opt/hivepaas /Users /Users/me /Users/me/ /Volumes/Data /private/var/hp \
+    "/Users/me/Application Support/hp"; do
+    check_fails "macOS data dir '$d'" valid_data_dir "$d"
+  done
+  check_contains "and says where it goes" "$(data_dir_error)" "inside your home directory"
+}
+
+test_default_data_dir() {
+  check "Linux" /var/lib/hivepaas "$(default_data_dir)"
+  HOST_OS=macos HOME=/Users/me/
+  check "macOS: in the home directory" /Users/me/.hivepaas "$(default_data_dir)"
+}
+
+test_ask_questions_silent_macos() {
+  HOST_OS=macos HOME=/Users/me
+  HIVEPAAS_ADMIN_EMAIL=you@example.com HIVEPAAS_ADMIN_PASSWORD=password123
+  ask_questions
+  check "app domain, under localhost" hivepaas.localhost "$HIVEPAAS_APP_DOMAIN"
+  check "root domain" localhost "$HIVEPAAS_ROOT_DOMAIN"
+  check "data dir, in the home directory" /Users/me/.hivepaas "$HIVEPAAS_DATA_DIR"
+  check "project data dir" /Users/me/.hivepaas/project_data "$HIVEPAAS_PROJECT_DATA_DIR"
+}
+
+test_route_interface() {
+  check "the default route's interface" en0 "$(route_interface <<'EOF'
+   route to: one.one.one.one
+destination: default
+       mask: default
+    gateway: 192.168.1.1
+  interface: en0
+      flags: <UP,GATEWAY,DONE,STATIC,PRCLONING,GLOBAL>
+EOF
+)"
+}
+
+test_host_ip_macos() {
+  HOST_OS=macos
+  route() { printf '  interface: en7\n'; }
+  ipconfig() { [ "$2" = en7 ] && printf '192.168.1.23\n'; }
+  check "the interface's address" 192.168.1.23 "$(host_ip)"
+  ipconfig() { return 1; }
+  check_fails "none without one" host_ip
+}
+
+test_ensure_swarm_macos_advertises_nothing() {
+  : >"$TMP/swarm-init"
+  docker() {
+    case "$1 ${2:-}" in
+      "info --format")
+        case "$3" in
+          *LocalNodeState*) printf 'inactive' ;;
+          *NodeID*) printf 'n1' ;;
+        esac
+        ;;
+      "swarm init") printf '%s\n' "$*" >>"$TMP/swarm-init" ;;
+    esac
+  }
+  local_pool_clash() { return 1; }
+  ingress_ready() { return 0; }
+  HOST_OS=macos HOST_IP=192.168.1.23
+  ensure_swarm >/dev/null
+  check "macOS: swarm init in the VM, as it is" "swarm init" "$(cat "$TMP/swarm-init")"
+  : >"$TMP/swarm-init"
+  HOST_OS=linux
+  ensure_swarm >/dev/null
+  check "Linux: the default route's address" "swarm init --advertise-addr 192.168.1.23" "$(cat "$TMP/swarm-init")"
+}
+
+test_top_dirs() {
+  check "each top directory once" "/Users
+/Volumes" "$(top_dirs /Users/me/.hivepaas /Users/me/.hivepaas/project_data /Volumes/Data/projects)"
+}
+
+test_macos_overlay() {
+  local out
+  check "no links, no overlay" "" "$(macos_overlay '')"
+  out=$(macos_overlay '/Users /host_mnt/Users')
+  check_contains "the agent" "$out" "services:
+  agent:
+    volumes:
+      - /Users:/host_mnt/Users"
+  out=$(macos_overlay '/Users /mnt/mac/Users
+/Volumes /mnt/mac/Volumes')
+  check_contains "one bind a link" "$out" "      - /Users:/mnt/mac/Users
+      - /Volumes:/mnt/mac/Volumes"
+}
+
+test_write_macos_overlay() {
+  local file=$TMP/overlay.yaml out
+  HIVEPAAS_DATA_DIR=/Users/me/.hivepaas HIVEPAAS_PROJECT_DATA_DIR=/Users/me/.hivepaas/project_data
+  HIVEPAAS_IMAGE_AGENT=hivepaas/hivepaas-agent:1 DOCKER_RUNTIME=Colima
+  : >"$TMP/docker-runs"
+  docker() {
+    printf '%s\n' "$*" >>"$TMP/docker-runs"
+    case "$*" in
+      *"-v /:/host:ro"*) printf '/Users /host_mnt/Users\n' ;;
+    esac
+  }
+  rm -f "$file"
+  write_macos_overlay "$file"
+  check "written" 0 "$?"
+  check_contains "with the link's bind" "$(cat "$file")" "- /Users:/host_mnt/Users"
+  check_contains "the VM is asked about /Users alone" "$(cat "$TMP/docker-runs")" "sh /Users"
+  check_contains "the data dirs checked first" "$(head -n 1 "$TMP/docker-runs")" \
+    "-v /Users/me/.hivepaas:/hp/data:ro"
+  : >"$TMP/docker-runs"
+  write_macos_overlay "$file"
+  check "a second deploy reads it again" "" "$(cat "$TMP/docker-runs")"
+  docker() { :; }
+  rm -f "$file"
+  write_macos_overlay "$file"
+  check "no links: nothing to add" 1 "$?"
+  docker() { return 1; }
+  rm -f "$file"
+  out=$( (write_macos_overlay "$file") 2>&1)
+  check "a VM that does not see the data stops" 1 "$?"
+  check_contains "and says how to share it" "$out" "Colima: mounts in its colima.yaml"
+}
+
+test_deploy_stack_macos_overlay() {
+  local status
+  WORK_DIR=$TMP/deploy-macos
+  mkdir -p "$WORK_DIR"
+  HIVEPAAS_CHANNEL=beta
+  : >"$TMP/stack-deploy"
+  docker() { printf '%s\n' "$*" >>"$TMP/stack-deploy"; }
+  write_macos_overlay() { printf 'services: {}\n' >"$1"; }
+  HOST_OS=macos
+  deploy_stack 0
+  check_contains "macOS: the overlay deployed too" "$(cat "$TMP/stack-deploy")" \
+    "-c $WORK_DIR/hivepaas.yaml -c $WORK_DIR/hivepaas.macos.yaml hivepaas"
+  : >"$TMP/stack-deploy"
+  HOST_OS=linux
+  deploy_stack 0
+  check_lacks "Linux: not" "$(cat "$TMP/stack-deploy")" "hivepaas.macos.yaml"
+  : >"$TMP/stack-deploy"
+  HOST_OS=macos
+  write_macos_overlay() { return 1; }
+  deploy_stack 1
+  status=$?
+  check "nothing to add: deployed all the same" 0 "$status"
+  check_lacks "without it" "$(cat "$TMP/stack-deploy")" "hivepaas.macos.yaml"
+}
+
 test_die_offers_reset_halt_does_not() {
   offer_reset() { printf 'offered\n' >>"$TMP/offered"; }
   rm -f "$TMP/offered"

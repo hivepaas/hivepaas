@@ -1,4 +1,5 @@
-import React, { type PropsWithChildren, useEffect, useRef, useState } from "react";
+import type React from "react";
+import { type PropsWithChildren, useEffect, useRef, useState } from "react";
 
 import { Input } from "@components/ui/input";
 import { SearchIcon, X } from "lucide-react";

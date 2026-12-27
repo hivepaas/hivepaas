@@ -1,4 +1,5 @@
-import React, { type PropsWithChildren, useEffect, useImperativeHandle, useRef, useState } from "react";
+import type React from "react";
+import { type PropsWithChildren, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { dashedBorderBox } from "@lib/styles";

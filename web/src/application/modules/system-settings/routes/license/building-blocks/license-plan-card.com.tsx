@@ -24,7 +24,7 @@ interface DetailRow {
 
 /** The same instant: a key with no grace days ends its grace when it expires. */
 function sameInstant(a: Date | null, b: Date | null): boolean {
-    return a !== null && b !== null && a.getTime() === b.getTime();
+    return a !== null && a.getTime() === b?.getTime();
 }
 
 /**

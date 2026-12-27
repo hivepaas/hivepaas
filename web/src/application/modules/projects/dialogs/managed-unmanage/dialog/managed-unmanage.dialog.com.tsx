@@ -63,7 +63,7 @@ export function ManagedUnmanageDialog() {
         dialogOptions?.onClose?.();
     }
 
-    const isConfirmed = target !== null && typed === target.appName;
+    const isConfirmed = typed === target?.appName;
     const { archiveNoun } = managedEngineOf(target?.engine ?? "");
 
     return (

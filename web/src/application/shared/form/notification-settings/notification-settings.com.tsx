@@ -1,4 +1,5 @@
-import React, { useEffect } from "react";
+import type React from "react";
+import { useEffect } from "react";
 
 import { Checkbox, Field, FieldError } from "@components/ui";
 import { type FieldPath, type FieldValues, useController, useFormContext } from "react-hook-form";

@@ -1,4 +1,5 @@
-import React, { type PropsWithChildren, useImperativeHandle } from "react";
+import type React from "react";
+import { type PropsWithChildren, useImperativeHandle } from "react";
 
 import { Checkbox, Field, FieldError, FieldGroup, Input } from "@components/ui";
 import { zodResolver } from "@hookform/resolvers/zod";

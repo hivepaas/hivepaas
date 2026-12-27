@@ -1,4 +1,5 @@
-import React, { type PropsWithChildren, useId, useImperativeHandle, useMemo, useState } from "react";
+import type React from "react";
+import { type PropsWithChildren, useId, useImperativeHandle, useMemo, useState } from "react";
 
 import { PasswordInput, RevealSecretsProvider } from "@components/ui/input-password";
 import { zodResolver } from "@hookform/resolvers/zod";

@@ -1,4 +1,5 @@
-import React, { type PropsWithChildren, useEffect, useImperativeHandle, useRef, useState } from "react";
+import type React from "react";
+import { type PropsWithChildren, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type FieldErrors, type FieldPath, FormProvider, useController, useForm, useWatch } from "react-hook-form";

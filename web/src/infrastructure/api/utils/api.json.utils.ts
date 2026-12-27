@@ -6,7 +6,6 @@ type EmptyNumber = 0;
 type EmptyBoolean = false;
 type EmptyDate = "0001-01-01T00:00:00Z";
 type EmptyObject = Record<string, never>;
-type EmptyArray = [];
 
 /**
  * Transform `string` json request field
@@ -114,7 +113,7 @@ interface ArrayTransformerParams<T, R = T> {
 const arrayTransformer = <T, R = T>({
     data,
     some = _ => _ as unknown as R[],
-}: ArrayTransformerParams<T, R>): R[] | EmptyArray | undefined => {
+}: ArrayTransformerParams<T, R>): R[] | undefined => {
     if (data === undefined) return undefined;
 
     if (data === null) return [];

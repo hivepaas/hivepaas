@@ -1,4 +1,5 @@
-import React, { type PropsWithChildren, useImperativeHandle, useState } from "react";
+import type React from "react";
+import { type PropsWithChildren, useImperativeHandle, useState } from "react";
 
 import { Avatar, Button } from "@components/ui";
 import { zodResolver } from "@hookform/resolvers/zod";

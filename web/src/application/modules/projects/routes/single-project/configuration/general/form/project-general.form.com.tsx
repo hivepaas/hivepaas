@@ -1,4 +1,4 @@
-import * as React from "react";
+import type * as React from "react";
 import { type PropsWithChildren, useImperativeHandle, useMemo, useState } from "react";
 
 import { Button, FieldError, Input, TagInput } from "@components/ui";

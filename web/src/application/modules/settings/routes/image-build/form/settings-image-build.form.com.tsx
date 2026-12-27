@@ -1,4 +1,5 @@
-import React, { useImperativeHandle } from "react";
+import type React from "react";
+import { useImperativeHandle } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type FieldPath, FormProvider, useForm } from "react-hook-form";

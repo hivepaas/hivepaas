@@ -67,11 +67,14 @@ func TestSSOStore_PlainHTTPIsLax(t *testing.T) {
 }
 
 func TestSSOStore_RefusesACookieItDidNotWrite(t *testing.T) {
-	useSSOConfig(t, config.PlatformRemote, strings.Repeat("a", 64))
+	secret := strings.Repeat("a", 64)
+	useSSOConfig(t, config.PlatformRemote, secret)
 
-	// What gothic's own store took: a cookie signed with the empty key SESSION_SECRET left it.
+	// A cookie signed with a key other than the store's: here the app secret itself, not the keys drawn from it.
+	// (gothic's own store took one signed with the empty key SESSION_SECRET left it; securecookie no longer signs
+	// with an empty key, so that one cannot be made here.)
 	forged, err := securecookie.EncodeMulti(gothic.SessionName,
-		map[any]any{testSSOProvider: "forged"}, securecookie.New([]byte{}, nil))
+		map[any]any{testSSOProvider: "forged"}, securecookie.New([]byte(secret), nil))
 	require.NoError(t, err)
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/sso/callback/"+testSSOProvider, nil)
 	req.AddCookie(&http.Cookie{Name: gothic.SessionName, Value: forged})

@@ -62,18 +62,15 @@ func (s *service) evaluate(ctx context.Context, settings *entity.LicenseSettings
 }
 
 // withFreeFeatures adds the features an installation is given whatever its
-// license: a development one's, HP_DEV_MODE_LICENSE_FEATURES, and a beta one's,
-// base.BetaLicenseFeatures. In production there are none.
+// license: every one's, base.FreeLicenseFeatures, and a development one's,
+// HP_DEV_MODE_LICENSE_FEATURES.
 func (s *service) withFreeFeatures(state *license.State) *license.State {
-	cfg := s.cfg()
-	if cfg == nil {
-		return state
+	features := make([]string, 0, len(base.FreeLicenseFeatures))
+	for _, feature := range base.FreeLicenseFeatures {
+		features = append(features, string(feature))
 	}
-	features := cfg.DevMode.LicenseFeatureList()
-	if cfg.IsBetaEnv() {
-		for _, feature := range base.BetaLicenseFeatures {
-			features = append(features, string(feature))
-		}
+	if cfg := s.cfg(); cfg != nil {
+		features = append(features, cfg.DevMode.LicenseFeatureList()...)
 	}
 	return state.WithFeatures(features)
 }

@@ -107,18 +107,16 @@ type LicenseFeature string
 
 const (
 	// LicenseFeatureManagedDatabases is creating apps from managed database
-	// templates. What exists keeps running without it, and restoring is never
-	// refused for want of it.
+	// templates. It is free (FreeLicenseFeatures): every installation has it.
 	LicenseFeatureManagedDatabases LicenseFeature = "managed-databases"
 )
 
 var (
 	AllLicenseFeatures = []LicenseFeature{LicenseFeatureManagedDatabases}
 
-	// BetaLicenseFeatures are what a beta installation has whatever its license:
-	// free while HivePaaS is in beta. A stable installation has them from its key
-	// alone.
-	BetaLicenseFeatures = []LicenseFeature{LicenseFeatureManagedDatabases}
+	// FreeLicenseFeatures are what every installation has whatever its license,
+	// Bee included: no key is needed to grant them.
+	FreeLicenseFeatures = []LicenseFeature{LicenseFeatureManagedDatabases}
 )
 
 // LicenseRefreshResult is how a check with the portal for a newer key went.

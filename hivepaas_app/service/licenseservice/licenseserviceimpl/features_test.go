@@ -13,19 +13,19 @@ import (
 	"github.com/hivepaas/hivepaas/hivepaas_app/pkg/translation"
 )
 
-// On Bee a feature is refused, with the feature and the plan on the wire for the
-// dashboard's upgrade prompt.
+// On Bee a feature it lacks is refused, with the feature and the plan on the wire
+// for the dashboard's upgrade prompt.
 func TestAFeatureBeeLacksIsRefused(t *testing.T) {
 	h := newHarness(t)
 
-	err := h.CheckFeatures(context.Background(), []string{"managed-databases"})
+	err := h.CheckFeatures(context.Background(), []string{"quantum"})
 
 	assert.ErrorIs(t, err, hperrors.ErrPlanFeatureRequired)
 	info, _ := hperrors.ParseError(err, translation.LangEn)
 	assert.Equal(t, http.StatusPreconditionFailed, info.Status)
 	assert.Equal(t, "ERR_PLAN_FEATURE_REQUIRED", info.Code)
-	assert.Equal(t, map[string]any{"Feature": "managed-databases", "Plan": "bee"}, info.Params)
-	assert.Equal(t, "The Bee plan does not include managed databases. Upgrade to use it.", info.Detail)
+	assert.Equal(t, map[string]any{"Feature": "quantum", "Plan": "bee"}, info.Params)
+	assert.Equal(t, "The Bee plan does not include quantum. Upgrade to use it.", info.Detail)
 }
 
 func TestAKeysFeaturesAreGranted(t *testing.T) {
@@ -72,34 +72,19 @@ func TestDevModeGrantsItsFeatures(t *testing.T) {
 	assert.NoError(t, h.CheckFeatures(context.Background(), []string{"managed-databases"}), "with a key")
 }
 
-// Where dev mode is off, the setting grants nothing.
-func TestDevFeaturesAreIgnoredOutsideDevMode(t *testing.T) {
-	h := newHarness(t)
-	h.config.DevMode = config.DevMode{LicenseFeatures: "managed-databases"}
+// Every installation, stable or beta, has managed databases on Bee and on a key
+// without them: they are free.
+func TestEveryInstallationHasTheFreeFeatures(t *testing.T) {
+	for _, env := range []string{config.EnvProd, config.EnvBeta} {
+		h := newHarness(t)
+		h.config.Env = env
 
-	assert.ErrorIs(t, h.CheckFeatures(context.Background(), []string{"managed-databases"}),
-		hperrors.ErrPlanFeatureRequired)
-}
+		assert.NoError(t, h.CheckFeatures(context.Background(), []string{"managed-databases"}), "on Bee, %s", env)
+		state, err := h.Current(context.Background())
+		assert.NoError(t, err)
+		assert.True(t, state.Grants("managed-databases"), "the template store sees it too, %s", env)
 
-// A beta installation has managed databases on Bee and on a key without them:
-// they are free while HivePaaS is in beta.
-func TestABetaInstallationHasTheBetaFeatures(t *testing.T) {
-	h := newHarness(t)
-	h.config.Env = config.EnvBeta
-
-	assert.NoError(t, h.CheckFeatures(context.Background(), []string{"managed-databases"}), "on Bee")
-	state, err := h.Current(context.Background())
-	assert.NoError(t, err)
-	assert.True(t, state.Grants("managed-databases"), "the template store sees it too")
-
-	h.storeKey(t, payload(func(p *license.Payload) { p.Features = nil }))
-	assert.NoError(t, h.CheckFeatures(context.Background(), []string{"managed-databases"}), "with a key")
-}
-
-// A stable installation has them only from its key.
-func TestAStableInstallationHasNoBetaFeatures(t *testing.T) {
-	h := newHarness(t)
-
-	assert.ErrorIs(t, h.CheckFeatures(context.Background(), []string{"managed-databases"}),
-		hperrors.ErrPlanFeatureRequired)
+		h.storeKey(t, payload(func(p *license.Payload) { p.Features = nil }))
+		assert.NoError(t, h.CheckFeatures(context.Background(), []string{"managed-databases"}), "with a key, %s", env)
+	}
 }

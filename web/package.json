@@ -72,7 +72,7 @@
     "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-react": "^7.37.5",
-    "i18next": "^23.16.8",
+    "i18next": "^26.7.2",
     "immer": "^11.2.26",
     "input-otp": "^1.5.0",
     "javascript-time-ago": "^2.6.4",
@@ -86,7 +86,7 @@
     "react-day-picker": "^10.0.3",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.94.0",
-    "react-i18next": "^15.7.4",
+    "react-i18next": "^17.1.13",
     "react-markdown": "^10.1.0",
     "react-number-format": "^5.4.5",
     "react-phone-number-input": "^3.4.18",
@@ -133,7 +133,7 @@
     "tw-animate-css": "^1.5.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.77.0",
-    "vite": "^7.3.7",
+    "vite": "^7.3.8",
     "vite-plugin-license": "^0.0.2"
   }
 }
